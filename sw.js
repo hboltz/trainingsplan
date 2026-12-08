@@ -1,4 +1,4 @@
-var CACHE="training-v6";
+var CACHE="training-v7";
 var FILES=["./","./index.html","./manifest.webmanifest","./icon-180.png","./icon-512.png"];
 self.addEventListener("install",function(e){
   // Dateien einzeln cachen: eine fehlende Datei (404) bricht die Installation nicht mehr ab
