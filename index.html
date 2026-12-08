@@ -157,7 +157,8 @@ function training(){
  $("back").onclick=welcome;$("home2").onclick=welcome;bindWarn(()=>training());
  document.querySelectorAll(".tile").forEach(b=>b.onclick=()=>detail(b.dataset.k));
  if(old){$("oc").onclick=()=>{S.start=today();save();training()};$("on").onclick=()=>{S.done={};S.start=null;save();training()}}
- if($("fin")){const fin=()=>{S.done={};S.start=null;save();welcome("Training gespeichert ✓")};
+ if($("fin")){const fin=()=>{S.done={};S.start=null;save();welcome("Training gespeichert ✓");// Trainingsende → Backup-Datei direkt teilen (z. B. „In Dateien sichern“ → iCloud-Ordner)
+   if(hasHist())share(t=>welcome("Training gespeichert ✓ · "+t))};
   if(n===D.length)$("fin").onclick=fin;else two($("fin"),fin,(D.length-n)+" Gerät(e) offen – nochmal tippen")}}
 
 function detail(k){
