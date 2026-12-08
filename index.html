@@ -56,7 +56,10 @@ const KEY="trainingsplan_v1",$=i=>document.getElementById(i);
 let S;
 const esc=t=>String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const num=v=>parseFloat(String(v).replace(",","."));
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const BK=KEY+"_backup",PRE=KEY+"_vorImport",BAD=KEY+"_defekt";
+let warned=0,corrupt=0;
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return null}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){if(!warned){warned=1;alert("Speichern fehlgeschlagen! Bitte jetzt unter Einstellungen ein Backup teilen.")}return false}}
 function today(){const n=new Date();return n.getFullYear()+"-"+("0"+(n.getMonth()+1)).slice(-2)+"-"+("0"+n.getDate()).slice(-2)}
 function fmt(d){const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(d);return m?m[3]+"."+m[2]+"."+m[1].slice(2):d}
 function norm(s){for(const k in s.hist)(s.hist[k]||[]).forEach(e=>{const m=/^(\d\d)\.(\d\d)\.(\d\d)$/.exec(e.d);if(m)e.d="20"+m[3]+"-"+m[2]+"-"+m[1]})}
@@ -64,7 +67,37 @@ function migrate(s){
  s.w=s.w||{};s.done=s.done||{};s.hist=s.hist||{};
  if(!Array.isArray(s.devs)){s.devs=DEF.map(g=>({k:g[0],n:g[0],s:(s.set&&s.set[g[0]]!==undefined)?s.set[g[0]]:g[1]}));DEF.forEach(g=>{if(s.w[g[0]]===undefined)s.w[g[0]]=g[2]});delete s.set}
  s.theme=s.theme||"auto";s.name=s.name||"";s.bw=s.bw||"";norm(s);return s}
-function load(){let s={};try{s=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}return migrate(s)}
+function load(){let s={};const raw=ls(KEY);
+ if(raw){try{s=JSON.parse(raw)}catch(e){s=null}
+  if(!isO(s)){ls(BAD,raw);corrupt=1;s={}}}// beschädigte Rohdaten vor dem Überschreiben sichern
+ return migrate(s)}
+const isO=o=>!!o&&typeof o==="object"&&!Array.isArray(o),isN=v=>typeof v==="number"&&isFinite(v);
+function check(p){
+ if(!isO(p)||!isO(p.w))return "Kein gültiges Sicherungsformat.";
+ if(p.devs!==undefined){if(!Array.isArray(p.devs))return "Geräteliste ungültig.";const ks={};
+  for(const d of p.devs){if(!isO(d)||typeof d.k!=="string"||!d.k||typeof d.n!=="string"||(d.s!==undefined&&typeof d.s!=="string")||ks[d.k])return "Gerät ungültig oder doppelt.";ks[d.k]=1}}
+ for(const k in p.w)if(!isN(p.w[k]))return "Gewicht ungültig ("+k+").";
+ if(p.hist!==undefined){if(!isO(p.hist))return "Verlauf ungültig.";
+  for(const k in p.hist){const a=p.hist[k];if(!Array.isArray(a))return "Verlauf ungültig ("+k+").";
+   for(const e of a)if(!isO(e)||typeof e.d!=="string"||!/^(\d{4}-\d\d-\d\d|\d\d\.\d\d\.\d\d)$/.test(e.d)||!isN(e.w))return "Verlaufseintrag ungültig ("+k+")."}}
+ for(const f of ["done","set"])if(p[f]!==undefined&&!isO(p[f]))return "Feld „"+f+"“ ungültig.";
+ return ""}
+function bkAge(){const t=+ls(BK);return t?Math.max(0,Math.floor((Date.now()-t)/864e5)):null}
+function bkText(){const a=bkAge();return a===null?"Noch kein Backup erstellt.":"Letztes Backup: "+(a===0?"heute":a===1?"gestern":"vor "+a+" Tagen")+"."}
+function needBk(){let has=false;for(const k in S.hist)if((S.hist[k]||[]).length)has=true;const a=bkAge();return has&&(a===null||a>=7)}
+function markBk(){ls(BK,String(Date.now()))}
+async function share(m){const j=JSON.stringify(S),n="trainingsplan-backup-"+(S.name?S.name.replace(/[^\wäöüÄÖÜß-]+/g,"_")+"-":"")+today()+".json";
+ try{const f=new File([j],n,{type:"application/json"});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Trainingsplan-Backup"});markBk();m("Backup geteilt ✓");return}}
+ catch(e){if(e&&e.name==="AbortError"){m("Teilen abgebrochen.");return}}
+ try{const u=URL.createObjectURL(new Blob([j],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4e3);markBk();m("Backup-Datei gespeichert ✓");return}catch(e){}
+ try{await navigator.clipboard.writeText(j);markBk();m("Backup in die Zwischenablage kopiert ✓")}catch(e){m("Teilen nicht möglich – bitte „Anzeigen“ und Text manuell kopieren.")}}
+function restore(txt,m){let p;try{p=JSON.parse(txt)}catch(e){m("Sicherung ungültig: kein gültiges JSON.");return}
+ const err=check(p);if(err){m("Sicherung ungültig: "+err);return}
+ const days={};for(const k in p.hist||{})p.hist[k].forEach(e=>{days[e.d]=1});
+ const nd=Array.isArray(p.devs)?p.devs.length:Object.keys(p.w).length,nt=Object.keys(days).length;
+ if(!confirm("Sicherung einspielen?\n\n"+(p.name?"Name: "+p.name+"\n":"")+nd+" Geräte, "+nt+" Trainingstage.\n\nDie aktuellen Daten auf diesem Gerät werden ersetzt. Der bisherige Stand wird vorher zwischengespeichert.")){m("Abgebrochen.");return}
+ ls(PRE,JSON.stringify(S));S=migrate(p);save();applyTheme();settings();$("msg").textContent="Wiederhergestellt ✓"}
 function applyTheme(){const r=document.documentElement;if(S.theme==="auto")r.removeAttribute("data-theme");else r.setAttribute("data-theme",S.theme)}
 function render(h){$("app").innerHTML=h;window.scrollTo(0,0)}
 function two(b,fn,msg){const t=b.textContent;b.onclick=()=>{if(b.dataset.s!=="1"){b.dataset.s="1";b.textContent=msg||"Nochmal tippen zur Bestätigung";setTimeout(()=>{if(b.isConnected){b.dataset.s="";b.textContent=t}},4000)}else{b.dataset.s="";fn()}}}
@@ -81,8 +114,9 @@ function chart(a,big){
 
 function welcome(msg){
  const T=[["training","🏋️","Training"],["stats","📈","Statistik"],["manage","🛠️","Verwaltung"],["settings","⚙️","Einstellungen"]];
- render(`${typeof msg==="string"?`<div class="banner">${msg}</div>`:""}<h1>${S.name?"Hallo, "+esc(S.name)+"!":"Willkommen"}</h1><div class="sub">Was möchtest du tun?</div><div class="grid">${T.map(t=>`<button class="tile big" data-v="${t[0]}"><i>${t[1]}</i><b>${t[2]}</b></button>`).join("")}</div>`);
- document.querySelectorAll(".big").forEach(b=>b.onclick=()=>V[b.dataset.v]())}
+ render(`${typeof msg==="string"?`<div class="banner">${msg}</div>`:""}<h1>${S.name?"Hallo, "+esc(S.name)+"!":"Willkommen"}</h1><div class="sub">Was möchtest du tun?</div><div class="grid">${T.map(t=>`<button class="tile big" data-v="${t[0]}"><i>${t[1]}</i><b>${t[2]}</b></button>`).join("")}</div>${corrupt?'<div class="row" style="margin-top:14px"><b>Gespeicherte Daten waren beschädigt</b><div class="sub">Die Rohdaten wurden aufbewahrt (Einstellungen → Datensicherung). Bitte ggf. ein Backup einspielen.</div></div>':""}${needBk()?`<div class="row" style="margin-top:14px"><b>Backup empfohlen</b><div class="sub" id="bkm">${bkText()} Die Daten liegen nur auf diesem iPhone.</div><div class="acts"><button id="bkn">Backup teilen</button></div></div>`:""}`);
+ document.querySelectorAll(".big").forEach(b=>b.onclick=()=>V[b.dataset.v]());
+ if($("bkn"))$("bkn").onclick=()=>share(t=>{$("bkm").textContent=t})}
 
 function training(){
  const D=S.devs,n=D.filter(d=>S.done[d.k]).length,old=n>0&&S.start&&S.start!==today();
@@ -144,16 +178,21 @@ function editDev(k){
   save();manage()}}
 
 function settings(){
- render(`<button class="back" id="back">‹ Start</button><h1>Einstellungen</h1><label>Name</label><input class="f" id="sn" value="${esc(S.name)}"><label>Körpergewicht (kg)</label><input class="f" id="sb" type="number" inputmode="decimal" step="any" value="${esc(S.bw)}"><h2>Darstellung</h2><div class="seg">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(t=>`<button data-t="${t[0]}" class="${S.theme===t[0]?"on":""}">${t[1]}</button>`).join("")}</div><h2>Datensicherung</h2><div class="sub">Sicherung anzeigen, kopieren und z. B. in Notizen ablegen. Zum Wiederherstellen Text einfügen und Einspielen.</div><textarea class="f" id="bk" rows="5"></textarea><div class="acts"><button id="show">Anzeigen</button><button id="cp">Kopieren</button><button id="rs">Einspielen</button></div><div class="sub" id="msg"></div><h2>Verlauf</h2><button class="ok bad" id="clr">Verlauf zurücksetzen</button>`);
+ render(`<button class="back" id="back">‹ Start</button><h1>Einstellungen</h1><label>Name</label><input class="f" id="sn" value="${esc(S.name)}"><label>Körpergewicht (kg)</label><input class="f" id="sb" type="number" inputmode="decimal" step="any" value="${esc(S.bw)}"><h2>Darstellung</h2><div class="seg">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(t=>`<button data-t="${t[0]}" class="${S.theme===t[0]?"on":""}">${t[1]}</button>`).join("")}</div><h2>Datensicherung</h2><div class="sub">Die Daten liegen nur auf diesem iPhone. ${bkText()}</div><button class="ok" id="sh">Backup teilen</button><div class="sub" style="margin-top:8px">Z. B. in „Dateien“ (iCloud Drive) sichern oder per AirDrop/Nachricht weitergeben.</div><button class="ghost" id="fl">Backup-Datei einspielen</button><input type="file" id="fi" style="display:none"><div class="sub" id="msg" style="margin-top:8px"></div><div class="sub">Alternativ: Sicherung als Text anzeigen, kopieren und z. B. in Notizen ablegen. Zum Wiederherstellen Text einfügen und Einspielen.</div><textarea class="f" id="bk" rows="5"></textarea><div class="acts"><button id="show">Anzeigen</button><button id="cp">Kopieren</button><button id="rs">Einspielen</button></div>${ls(PRE)?'<button class="ghost" id="undo">Stand vor letztem Einspielen/Zurücksetzen wiederherstellen</button>':""}${ls(BAD)?'<button class="ghost" id="bad">Beschädigte Rohdaten anzeigen</button>':""}<h2>Verlauf</h2><button class="ok bad" id="clr">Verlauf zurücksetzen</button>`);
  const m=t=>{$("msg").textContent=t};
  $("back").onclick=welcome;
  $("sn").oninput=()=>{S.name=$("sn").value.trim();save()};
  $("sb").oninput=()=>{S.bw=$("sb").value;save()};
  document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{S.theme=b.dataset.t;save();applyTheme();settings()});
  $("show").onclick=()=>{$("bk").value=JSON.stringify(S);m("")};
- $("cp").onclick=()=>{const v=JSON.stringify(S);$("bk").value=v;try{navigator.clipboard.writeText(v).then(()=>m("Kopiert."),()=>{$("bk").select();m("Bitte Text manuell kopieren.")})}catch(e){$("bk").select();m("Bitte Text manuell kopieren.")}};
- two($("rs"),()=>{try{const p=JSON.parse($("bk").value);if(!p||!Array.isArray(p.devs)||!p.w)throw 0;S=migrate(p);save();applyTheme();settings();$("msg").textContent="Wiederhergestellt."}catch(e){m("Sicherungstext ungültig.")}},"Sicher?");
- two($("clr"),()=>{S.hist={};S.done={};S.start=null;save();m("Verlauf gelöscht.")},"Nochmal tippen zur Bestätigung")}
+ $("cp").onclick=()=>{const v=JSON.stringify(S);$("bk").value=v;try{navigator.clipboard.writeText(v).then(()=>{markBk();m("Kopiert.")},()=>{$("bk").select();m("Bitte Text manuell kopieren.")})}catch(e){$("bk").select();m("Bitte Text manuell kopieren.")}};
+ $("rs").onclick=()=>restore($("bk").value,m);
+ $("sh").onclick=()=>share(m);
+ $("fl").onclick=()=>$("fi").click();
+ $("fi").onchange=()=>{const f=$("fi").files[0];$("fi").value="";if(!f)return;const r=new FileReader();r.onload=()=>restore(String(r.result),m);r.onerror=()=>m("Datei konnte nicht gelesen werden.");r.readAsText(f)};
+ if($("undo"))two($("undo"),()=>{const cur=JSON.stringify(S);try{const p=JSON.parse(ls(PRE));if(check(p))throw 0;S=migrate(p);ls(PRE,cur);save();applyTheme();settings();$("msg").textContent="Vorheriger Stand wiederhergestellt."}catch(e){m("Wiederherstellen nicht möglich.")}},"Sicher? Aktueller Stand wird getauscht");
+ if($("bad"))$("bad").onclick=()=>{$("bk").value=ls(BAD)||"";m("Beschädigte Rohdaten angezeigt (nicht eingespielt).")};
+ two($("clr"),()=>{ls(PRE,JSON.stringify(S));S.hist={};S.done={};S.start=null;save();m("Verlauf gelöscht.")},"Nochmal tippen zur Bestätigung")}
 
 const V={training,stats,manage,settings};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
