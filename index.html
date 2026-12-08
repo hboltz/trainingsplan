@@ -48,6 +48,16 @@ label{display:block;color:var(--muted);font-size:14px;margin-top:8px}
 .acts,.seg{display:flex;gap:6px;margin-top:8px}
 .acts button,.seg button{flex:1;font-family:inherit;font-size:15px;font-weight:500;padding:12px 4px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text)}
 .seg button.on{background:var(--btn);border-color:var(--btn);color:#fff}
+:root{--warnbg:#fdf0f1;--warnline:#b61f29}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--warnbg:#2b1d20;--warnline:#ef5a63}}
+:root[data-theme="dark"]{--warnbg:#2b1d20;--warnline:#ef5a63}
+.warn{background:var(--warnbg);border:0;border-left:5px solid var(--warnline);border-radius:8px;box-shadow:var(--shadow);padding:14px 14px 12px;margin:14px 0 10px}
+.warn b{display:block;font-size:18px;letter-spacing:-.02rem;margin-bottom:4px}.warn b.hd{color:var(--accent)}
+.warn p{margin:0 0 6px;font-size:16px}.warn .sub{margin:4px 0 0;font-size:14px}
+.warn .ok{margin-top:10px}.warn .lnk{display:block;width:100%;margin-top:6px;background:none;border:0;color:var(--muted);font-family:inherit;font-size:15px;text-decoration:underline;padding:8px}
+.info{background:var(--card);border:0;border-left:5px solid var(--btn2);border-radius:8px;box-shadow:var(--shadow);padding:14px;margin:14px 0 10px}
+.info b{display:block;font-size:18px;margin-bottom:4px}.info p{margin:0;font-size:16px}.info .ok{margin-top:10px}
+.info .lnk{display:block;width:100%;margin-top:6px;background:none;border:0;color:var(--muted);font-family:inherit;font-size:15px;text-decoration:underline;padding:8px}
 .ghost{display:block;width:100%;font-family:inherit;font-size:18px;font-weight:500;padding:16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);margin-top:12px;box-shadow:var(--shadow)}
 </style>
 </head>
@@ -89,7 +99,23 @@ function check(p){
  return ""}
 function bkAge(){const t=+ls(BK);return t?Math.max(0,Math.floor((Date.now()-t)/864e5)):null}
 function bkText(){const a=bkAge();return a===null?"Noch kein Backup erstellt.":"Letztes Backup: "+(a===0?"heute":a===1?"gestern":"vor "+a+" Tagen")+"."}
-function needBk(){let has=false;for(const k in S.hist)if((S.hist[k]||[]).length)has=true;const a=bkAge();return has&&(a===null||a>=7)}
+// Zusätzliche, abwärtskompatible Flags in eigenen Schlüsseln (Hauptdaten trainingsplan_v1 unverändert)
+const DISM=KEY+"_bkHinweisAus",NEWH=KEY+"_neuHinweisAus";
+const ICON_TXT="Bevor du das App-Icon vom Home-Bildschirm löschst (z. B. um die App neu hinzuzufügen), unbedingt zuerst „Backup teilen“ antippen und die Datei sichern. Beim Löschen des Icons werden die Trainingsdaten auf diesem iPhone gelöscht.";
+function hasHist(){for(const k in S.hist)if((S.hist[k]||[]).length)return true;return false}
+function bkDue(){const a=bkAge();return hasHist()&&(a===null||a>=7)}
+function needBk(){return bkDue()&&ls(DISM)!==today()}// höchstens einmal pro Tag wegklickbar
+function bkDate(){const t=+ls(BK);if(!t)return "noch nie";const d=new Date(t),a=bkAge();
+ return ("0"+d.getDate()).slice(-2)+"."+("0"+(d.getMonth()+1)).slice(-2)+"."+String(d.getFullYear()).slice(2)+" ("+(a===0?"heute":a===1?"gestern":"vor "+a+" Tagen")+")"}
+function bkWarn(){const a=bkAge();return `<div class="warn" id="bkw"><b class="hd">⚠️ ${a===null?"Noch kein Backup":"Backup ist "+a+" Tage alt"}</b><p>Deine Trainingsdaten liegen nur auf diesem iPhone. ${ICON_TXT}</p><button class="ok" id="bkn">Backup teilen</button><div class="sub" id="bkm">Letztes Backup: ${bkDate()}</div><button class="lnk" id="bkx">Heute nicht mehr anzeigen</button></div>`}
+function bindWarn(re){if(!$("bkn"))return;
+ $("bkn").onclick=()=>share(t=>{$("bkm").textContent=t}).then(()=>{if(!bkDue())re("Backup gesichert ✓")});
+ $("bkx").onclick=()=>{ls(DISM,today());const w=$("bkw");if(w)w.remove()}}
+function newWarn(){return !hasHist()&&!ls(NEWH)?`<div class="info" id="nh"><b>App neu installiert?</b><p>Wenn du ein Backup hast, kannst du es hier einspielen.</p><button class="ok" id="nhi">Backup einspielen</button><input type="file" id="nhf" style="display:none"><div class="sub" id="nhm" style="margin:6px 0 0"></div><button class="lnk" id="nhx">Neu starten / nicht mehr anzeigen</button></div>`:""}
+function bindNew(){if(!$("nh"))return;const m=t=>{$("nhm").textContent=t};
+ $("nhi").onclick=()=>$("nhf").click();
+ $("nhf").onchange=()=>{const f=$("nhf").files[0];$("nhf").value="";if(!f)return;const r=new FileReader();r.onload=()=>restore(String(r.result),m);r.onerror=()=>m("Datei konnte nicht gelesen werden.");r.readAsText(f)};
+ $("nhx").onclick=()=>{ls(NEWH,"1");$("nh").remove()}}
 function markBk(){ls(BK,String(Date.now()))}
 async function share(m){const j=JSON.stringify(S),n="trainingsplan-backup-"+(S.name?S.name.replace(/[^\wäöüÄÖÜß-]+/g,"_")+"-":"")+today()+".json";
  try{const f=new File([j],n,{type:"application/json"});
@@ -121,14 +147,14 @@ function chart(a,big){
 
 function welcome(msg){
  const T=[["training","🏋️","Training"],["stats","📈","Statistik"],["manage","🛠️","Verwaltung"],["settings","⚙️","Einstellungen"]];
- render(`${typeof msg==="string"?`<div class="banner">${msg}</div>`:""}${LOGO}<h1>${S.name?"Hallo, "+esc(S.name)+"!":"Willkommen"}</h1><div class="sub">Was möchtest du tun?</div><div class="grid">${T.map(t=>`<button class="tile big" data-v="${t[0]}"><i>${t[1]}</i><b>${t[2]}</b></button>`).join("")}</div>${corrupt?'<div class="row" style="margin-top:14px"><b>Gespeicherte Daten waren beschädigt</b><div class="sub">Die Rohdaten wurden aufbewahrt (Einstellungen → Datensicherung). Bitte ggf. ein Backup einspielen.</div></div>':""}${needBk()?`<div class="row" style="margin-top:14px"><b>Backup empfohlen</b><div class="sub" id="bkm">${bkText()} Die Daten liegen nur auf diesem iPhone.</div><div class="acts"><button id="bkn">Backup teilen</button></div></div>`:""}`);
+ render(`${typeof msg==="string"?`<div class="banner">${msg}</div>`:""}${LOGO}<h1>${S.name?"Hallo, "+esc(S.name)+"!":"Willkommen"}</h1><div class="sub">Was möchtest du tun?</div><div class="grid">${T.map(t=>`<button class="tile big" data-v="${t[0]}"><i>${t[1]}</i><b>${t[2]}</b></button>`).join("")}</div>${corrupt?'<div class="row" style="margin-top:14px"><b>Gespeicherte Daten waren beschädigt</b><div class="sub">Die Rohdaten wurden aufbewahrt (Einstellungen → Datensicherung). Bitte ggf. ein Backup einspielen.</div></div>':""}${needBk()?bkWarn():""}${newWarn()}`);
  document.querySelectorAll(".big").forEach(b=>b.onclick=()=>V[b.dataset.v]());
- if($("bkn"))$("bkn").onclick=()=>share(t=>{$("bkm").textContent=t})}
+ bindWarn(welcome);bindNew()}
 
 function training(){
  const D=S.devs,n=D.filter(d=>S.done[d.k]).length,old=n>0&&S.start&&S.start!==today();
- render(`<button class="back" id="back">‹ Start</button><h1>Training</h1><div class="sub">${n} von ${D.length} erledigt${S.start?" · Start "+fmt(S.start):""} · 2 Sätze à 10 · Tempo 4-2-4</div>${old?`<div class="row"><b>Offenes Training vom ${fmt(S.start)}</b><div class="sub">${n} von ${D.length} Geräten erledigt. Fortsetzen oder neu beginnen?</div><div class="acts"><button id="oc">Fortsetzen</button><button id="on">Neu beginnen</button></div></div>`:""}${D.length&&n===D.length&&!old?'<div class="banner">Training abgeschlossen ✓</div>':""}<div class="grid">${D.map(d=>`<button class="tile${S.done[d.k]?" done":""}" data-k="${esc(d.k)}"><b>${esc(d.n)}</b><span>${S.w[d.k]} lb</span></button>`).join("")}</div>${D.length?'<button class="ok" id="fin" style="margin-top:22px">Training abschließen und speichern</button>':'<div class="sub">Noch keine Geräte. Bitte unter Verwaltung anlegen.</div>'}<button class="ghost" id="home2">‹ Zurück zum Start</button>`);
- $("back").onclick=welcome;$("home2").onclick=welcome;
+ render(`<button class="back" id="back">‹ Start</button><h1>Training</h1><div class="sub">${n} von ${D.length} erledigt${S.start?" · Start "+fmt(S.start):""} · 2 Sätze à 10 · Tempo 4-2-4</div>${needBk()?bkWarn():""}${old?`<div class="row"><b>Offenes Training vom ${fmt(S.start)}</b><div class="sub">${n} von ${D.length} Geräten erledigt. Fortsetzen oder neu beginnen?</div><div class="acts"><button id="oc">Fortsetzen</button><button id="on">Neu beginnen</button></div></div>`:""}${D.length&&n===D.length&&!old?'<div class="banner">Training abgeschlossen ✓</div>':""}<div class="grid">${D.map(d=>`<button class="tile${S.done[d.k]?" done":""}" data-k="${esc(d.k)}"><b>${esc(d.n)}</b><span>${S.w[d.k]} lb</span></button>`).join("")}</div>${D.length?'<button class="ok" id="fin" style="margin-top:22px">Training abschließen und speichern</button>':'<div class="sub">Noch keine Geräte. Bitte unter Verwaltung anlegen.</div>'}<button class="ghost" id="home2">‹ Zurück zum Start</button>`);
+ $("back").onclick=welcome;$("home2").onclick=welcome;bindWarn(()=>training());
  document.querySelectorAll(".tile").forEach(b=>b.onclick=()=>detail(b.dataset.k));
  if(old){$("oc").onclick=()=>{S.start=today();save();training()};$("on").onclick=()=>{S.done={};S.start=null;save();training()}}
  if($("fin")){const fin=()=>{S.done={};S.start=null;save();welcome("Training gespeichert ✓")};
@@ -185,7 +211,7 @@ function editDev(k){
   save();manage()}}
 
 function settings(){
- render(`<button class="back" id="back">‹ Start</button><h1>Einstellungen</h1><label>Name</label><input class="f" id="sn" value="${esc(S.name)}"><label>Körpergewicht (kg)</label><input class="f" id="sb" type="number" inputmode="decimal" step="any" value="${esc(S.bw)}"><h2>Darstellung</h2><div class="seg">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(t=>`<button data-t="${t[0]}" class="${S.theme===t[0]?"on":""}">${t[1]}</button>`).join("")}</div><h2>Datensicherung</h2><div class="sub">Die Daten liegen nur auf diesem iPhone. ${bkText()}</div><button class="ok" id="sh">Backup teilen</button><div class="sub" style="margin-top:8px">Z. B. in „Dateien“ (iCloud Drive) sichern oder per AirDrop/Nachricht weitergeben.</div><button class="ghost" id="fl">Backup-Datei einspielen</button><input type="file" id="fi" style="display:none"><div class="sub" id="msg" style="margin-top:8px"></div><div class="sub">Alternativ: Sicherung als Text anzeigen, kopieren und z. B. in Notizen ablegen. Zum Wiederherstellen Text einfügen und Einspielen.</div><textarea class="f" id="bk" rows="5"></textarea><div class="acts"><button id="show">Anzeigen</button><button id="cp">Kopieren</button><button id="rs">Einspielen</button></div>${ls(PRE)?'<button class="ghost" id="undo">Stand vor letztem Einspielen/Zurücksetzen wiederherstellen</button>':""}${ls(BAD)?'<button class="ghost" id="bad">Beschädigte Rohdaten anzeigen</button>':""}<h2>Verlauf</h2><button class="ok bad" id="clr">Verlauf zurücksetzen</button>`);
+ render(`<button class="back" id="back">‹ Start</button><h1>Einstellungen</h1><label>Name</label><input class="f" id="sn" value="${esc(S.name)}"><label>Körpergewicht (kg)</label><input class="f" id="sb" type="number" inputmode="decimal" step="any" value="${esc(S.bw)}"><h2>Darstellung</h2><div class="seg">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(t=>`<button data-t="${t[0]}" class="${S.theme===t[0]?"on":""}">${t[1]}</button>`).join("")}</div><h2>Datensicherung</h2><div class="warn" id="sw"><b class="hd">⚠️ Wichtig</b><p>${ICON_TXT}</p><button class="ok" id="sh">Backup teilen</button><div class="sub">Letztes Backup: <span id="bkd">${bkDate()}</span></div></div><div class="sub" style="margin-top:8px">Z. B. in „Dateien“ (iCloud Drive) sichern oder per AirDrop/Nachricht weitergeben.</div><button class="ghost" id="fl">Backup-Datei einspielen</button><input type="file" id="fi" style="display:none"><div class="sub" id="msg" style="margin-top:8px"></div><div class="sub">Alternativ: Sicherung als Text anzeigen, kopieren und z. B. in Notizen ablegen. Zum Wiederherstellen Text einfügen und Einspielen.</div><textarea class="f" id="bk" rows="5"></textarea><div class="acts"><button id="show">Anzeigen</button><button id="cp">Kopieren</button><button id="rs">Einspielen</button></div>${ls(PRE)?'<button class="ghost" id="undo">Stand vor letztem Einspielen/Zurücksetzen wiederherstellen</button>':""}${ls(BAD)?'<button class="ghost" id="bad">Beschädigte Rohdaten anzeigen</button>':""}<h2>Verlauf</h2><button class="ok bad" id="clr">Verlauf zurücksetzen</button>`);
  const m=t=>{$("msg").textContent=t};
  $("back").onclick=welcome;
  $("sn").oninput=()=>{S.name=$("sn").value.trim();save()};
@@ -194,7 +220,7 @@ function settings(){
  $("show").onclick=()=>{$("bk").value=JSON.stringify(S);m("")};
  $("cp").onclick=()=>{const v=JSON.stringify(S);$("bk").value=v;try{navigator.clipboard.writeText(v).then(()=>{markBk();m("Kopiert.")},()=>{$("bk").select();m("Bitte Text manuell kopieren.")})}catch(e){$("bk").select();m("Bitte Text manuell kopieren.")}};
  $("rs").onclick=()=>restore($("bk").value,m);
- $("sh").onclick=()=>share(m);
+ $("sh").onclick=()=>share(m).then(()=>{if($("bkd"))$("bkd").textContent=bkDate()});
  $("fl").onclick=()=>$("fi").click();
  $("fi").onchange=()=>{const f=$("fi").files[0];$("fi").value="";if(!f)return;const r=new FileReader();r.onload=()=>restore(String(r.result),m);r.onerror=()=>m("Datei konnte nicht gelesen werden.");r.readAsText(f)};
  if($("undo"))two($("undo"),()=>{const cur=JSON.stringify(S);try{const p=JSON.parse(ls(PRE));if(check(p))throw 0;S=migrate(p);ls(PRE,cur);save();applyTheme();settings();$("msg").textContent="Vorheriger Stand wiederhergestellt."}catch(e){m("Wiederherstellen nicht möglich.")}},"Sicher? Aktueller Stand wird getauscht");
