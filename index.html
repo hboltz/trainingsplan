@@ -58,15 +58,11 @@ label{display:block;color:var(--muted);font-size:14px;margin-top:8px}
 .info{background:var(--card);border:0;border-left:5px solid var(--btn2);border-radius:8px;box-shadow:var(--shadow);padding:14px;margin:14px 0 10px}
 .info b{display:block;font-size:18px;margin-bottom:4px}.info p{margin:0;font-size:16px}.info .ok{margin-top:10px}
 .info .lnk{display:block;width:100%;margin-top:6px;background:none;border:0;color:var(--muted);font-family:inherit;font-size:15px;text-decoration:underline;padding:8px}
-.code{font:700 21px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.04em;background:var(--bg);color:var(--text);padding:12px;border-radius:8px;text-align:center;word-break:normal;overflow-wrap:break-word;-webkit-user-select:all;user-select:all;margin:4px 0 2px}
-.vers{display:block;width:100%;text-align:left;font-family:inherit;font-size:16px;padding:14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);margin-top:8px}
-#toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#333;color:#fff;padding:12px 18px;border-radius:8px;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;transition:opacity .3s;pointer-events:none;max-width:92%;text-align:center;z-index:9}#toast.on{opacity:1}
 .ghost{display:block;width:100%;font-family:inherit;font-size:18px;font-weight:500;padding:16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);margin-top:12px;box-shadow:var(--shadow)}
 </style>
 </head>
 <body>
 <main id="app"></main>
-<div id="toast" role="status" aria-live="polite"></div>
 <script>
 const DEF=[["B3","4 | 2 | 21",190],["R3","2",190],["R4","6",130],["T1","Knie 7 · Fuß 12",50],["T2","–",70],["T3","Knie 12 · Fuß M",130],["Br7","Sitz 3 · Griff 2",200],["S3","Sitz 4",120],["B2","11",130],["B1","11",130]];
 // MedAix-Logo (Original-SVG von medaix.de, Farben über CSS-Variablen für Hell/Dunkel)
@@ -105,7 +101,7 @@ function bkAge(){const t=+ls(BK);return t?Math.max(0,Math.floor((Date.now()-t)/8
 function bkText(){const a=bkAge();return a===null?"Noch kein Backup erstellt.":"Letztes Backup: "+(a===0?"heute":a===1?"gestern":"vor "+a+" Tagen")+"."}
 // Zusätzliche, abwärtskompatible Flags in eigenen Schlüsseln (Hauptdaten trainingsplan_v1 unverändert)
 const DISM=KEY+"_bkHinweisAus",NEWH=KEY+"_neuHinweisAus";
-const ICON_TXT="Bevor du das App-Icon vom Home-Bildschirm löschst (z. B. um die App neu hinzuzufügen), sicherstellen, dass ein aktuelles Backup existiert (Cloud-Sicherung oder „Backup teilen“) und dass du deinen Sicherungscode notiert hast. Beim Löschen des Icons werden die Trainingsdaten auf diesem iPhone gelöscht.";
+const ICON_TXT="Bevor du das App-Icon vom Home-Bildschirm löschst (z. B. um die App neu hinzuzufügen), unbedingt zuerst „Backup teilen“ antippen und die Datei sichern. Beim Löschen des Icons werden die Trainingsdaten auf diesem iPhone gelöscht.";
 function hasHist(){for(const k in S.hist)if((S.hist[k]||[]).length)return true;return false}
 function bkDue(){const a=bkAge();return hasHist()&&(a===null||a>=7)}
 function needBk(){return bkDue()&&ls(DISM)!==today()}// höchstens einmal pro Tag wegklickbar
@@ -115,9 +111,9 @@ function bkWarn(){const a=bkAge();return `<div class="warn" id="bkw"><b class="h
 function bindWarn(re){if(!$("bkn"))return;
  $("bkn").onclick=()=>share(t=>{$("bkm").textContent=t}).then(()=>{if(!bkDue())re("Backup gesichert ✓")});
  $("bkx").onclick=()=>{ls(DISM,today());const w=$("bkw");if(w)w.remove()}}
-function newWarn(){return !hasHist()&&!ls(NEWH)?`<div class="info" id="nh"><b>App neu installiert?</b><p>Wenn du ein Backup hast, kannst du es hier einspielen.</p><button class="ok" id="nhc">Aus Cloud wiederherstellen (Code eingeben)</button><button class="ghost" id="nhi">Backup-Datei einspielen</button><input type="file" id="nhf" style="display:none"><div class="sub" id="nhm" style="margin:6px 0 0"></div><button class="lnk" id="nhx">Neu starten / nicht mehr anzeigen</button></div>`:""}
+function newWarn(){return !hasHist()&&!ls(NEWH)?`<div class="info" id="nh"><b>App neu installiert?</b><p>Wenn du ein Backup hast, kannst du es hier einspielen.</p><button class="ok" id="nhi">Backup einspielen</button><input type="file" id="nhf" style="display:none"><div class="sub" id="nhm" style="margin:6px 0 0"></div><button class="lnk" id="nhx">Neu starten / nicht mehr anzeigen</button></div>`:""}
 function bindNew(){if(!$("nh"))return;const m=t=>{$("nhm").textContent=t};
- $("nhi").onclick=()=>$("nhf").click();$("nhc").onclick=()=>cloudRestore(welcome);
+ $("nhi").onclick=()=>$("nhf").click();
  $("nhf").onchange=()=>{const f=$("nhf").files[0];$("nhf").value="";if(!f)return;const r=new FileReader();r.onload=()=>restore(String(r.result),m);r.onerror=()=>m("Datei konnte nicht gelesen werden.");r.readAsText(f)};
  $("nhx").onclick=()=>{ls(NEWH,"1");$("nh").remove()}}
 function markBk(){ls(BK,String(Date.now()))}
@@ -132,49 +128,7 @@ function restore(txt,m){let p;try{p=JSON.parse(txt)}catch(e){m("Sicherung ungül
  const days={};for(const k in p.hist||{})p.hist[k].forEach(e=>{days[e.d]=1});
  const nd=Array.isArray(p.devs)?p.devs.length:Object.keys(p.w).length,nt=Object.keys(days).length;
  if(!confirm("Sicherung einspielen?\n\n"+(p.name?"Name: "+p.name+"\n":"")+nd+" Geräte, "+nt+" Trainingstage.\n\nDie aktuellen Daten auf diesem Gerät werden ersetzt. Der bisherige Stand wird vorher zwischengespeichert.")){m("Abgebrochen.");return}
- ls(PRE,JSON.stringify(S));S=migrate(p);save();applyTheme();settings();$("msg").textContent="Wiederhergestellt ✓";return true}
-// ---- Cloud-Sicherung (Ende-zu-Ende-verschlüsselt, Vertrag: trainingsplan-backup.abacusai.app) ----
-const API="https://trainingsplan-backup.abacusai.app/api/backup",CC=KEY+"_cloudcode",COFF=KEY+"_cloudAus",CLAST=KEY+"_cloudLetzte",CPEND=KEY+"_cloudOffen",CSIG=KEY+"_cloudSig";
-const B32="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",TE=new TextEncoder();
-function genCode(){const b=crypto.getRandomValues(new Uint8Array(28));let s="";for(const x of b)s+=B32[x&31];return s.match(/.{4}/g).join("-")}// 140 Bit
-function normCode(c){const s=String(c||"").toUpperCase().replace(/[^A-Z0-9]/g,"");if(s.length!==28)return "";for(const ch of s)if(B32.indexOf(ch)<0)return "";return s.match(/.{4}/g).join("-")}
-function ccode(){let c=normCode(ls(CC));if(!c){c=genCode();ls(CC,c)}return c}
-const cloudOn=()=>ls(COFF)!=="1";
-async function cid(c){const h=await crypto.subtle.digest("SHA-256",TE.encode("trainingsplan-backup-id:"+c));return Array.from(new Uint8Array(h)).map(b=>b.toString(16).padStart(2,"0")).join("")}
-async function ckey(c){const km=await crypto.subtle.importKey("raw",TE.encode(c),"HKDF",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:TE.encode("trainingsplan-backup-enc"),info:TE.encode("aes-256-gcm")},km,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
-function b64(u){let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
-async function cenc(c,t){const k=await ckey(c),iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},k,TE.encode(t))),o=new Uint8Array(12+ct.length);o.set(iv);o.set(ct,12);return b64(o)}
-async function cdec(c,b){const u=Uint8Array.from(atob(b),x=>x.charCodeAt(0)),k=await ckey(c);return new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:u.slice(0,12)},k,u.slice(12)))}
-function sig(){const t=JSON.stringify([S.hist,S.w,S.devs,S.name,S.bw]);let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return t.length+":"+h}
-let tT;function toast(t){const e=$("toast");if(!e)return;e.textContent=t;e.classList.add("on");clearTimeout(tT);tT=setTimeout(()=>e.classList.remove("on"),3500)}
-function cDate(){const t=+ls(CLAST);if(!t)return "noch nie";const d=new Date(t);return ("0"+d.getDate()).slice(-2)+"."+("0"+(d.getMonth()+1)).slice(-2)+"."+String(d.getFullYear()).slice(2)+", "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+" Uhr"+(ls(CPEND)?" · ausstehend":"")}
-function updCloudUI(){if($("bkw")&&!needBk())$("bkw").remove();if($("cls"))$("cls").textContent=cloudOn()?cDate():"ausgeschaltet";if($("bkd"))$("bkd").textContent=bkDate()}
-let cBusy=0;
-// mode: "manual" (Button), "auto" (Trainingsende), "retry" (still beim Start/online)
-async function cloudUp(mode){
- if(mode!=="manual"&&!cloudOn())return false;
- if(!hasHist()){if(mode==="manual")toast("Noch keine Trainingsdaten zum Sichern.");return false}// leerer Stand überschreibt nie ein gutes Backup
- const sg=sig();if(mode==="auto"&&!ls(CPEND)&&ls(CSIG)===sg)return true;// unverändert seit letzter Sicherung
- if(cBusy)return false;cBusy=1;
- try{const c=ccode(),r=await fetch(API,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({backupId:await cid(c),ciphertext:await cenc(c,JSON.stringify(S))})});
-  if(!r.ok)throw new Error("HTTP "+r.status);
-  ls(CPEND,null);ls(CSIG,sg);ls(CLAST,String(Date.now()));markBk();if(mode!=="retry")toast("Backup in der Cloud gesichert ✓");return true}
- catch(e){ls(CPEND,"1");if(mode!=="retry")toast("Cloud-Backup fehlgeschlagen – wird später erneut versucht");return false}
- finally{cBusy=0;updCloudUI()}}
-function cRetry(){if(cloudOn()&&ls(CPEND))cloudUp("retry")}
-addEventListener("online",cRetry);
-function cloudRestore(back){
- render(`<button class="back" id="back">‹ Zurück</button><h1>Aus Cloud wiederherstellen</h1><div class="sub">Gib den Sicherungscode des Backups ein (Groß-/Kleinschreibung und Bindestriche egal).</div><input class="f" id="cin" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-…"><button class="ok" id="cgo">Backups suchen</button><div class="sub" id="msg" style="margin-top:10px"></div><div id="cvl"></div>`);
- const m=t=>{$("msg").textContent=t};$("back").onclick=back;
- $("cgo").onclick=async()=>{const c=normCode($("cin").value);$("cvl").innerHTML="";if(!c){m("Code ungültig – er besteht aus 28 Zeichen (7 Vierergruppen).");return}
-  m("Suche …");let id,r,j;try{id=await cid(c);r=await fetch(API+"?id="+id+"&list=true");j=await r.json().catch(()=>({}))}catch(e){m("Keine Verbindung zum Backup-Server. Bitte später erneut versuchen.");return}
-  if(r.status===404||!j.versions||!j.versions.length){m("Kein Backup zu diesem Code gefunden.");return}
-  if(!r.ok){m("Fehler vom Server ("+r.status+").");return}
-  m("Version wählen (neueste zuerst):");
-  $("cvl").innerHTML=j.versions.map(v=>`<button class="vers" data-v="${+v.version}"><b>${new Date(v.createdAt).toLocaleString("de-DE",{dateStyle:"medium",timeStyle:"short"})} Uhr</b> · Version ${+v.version}</button>`).join("");
-  document.querySelectorAll(".vers").forEach(b=>b.onclick=async()=>{m("Lade und entschlüssele …");let txt;
-   try{const q=await fetch(API+"?id="+id+"&version="+b.dataset.v);if(!q.ok)throw 0;txt=await cdec(c,(await q.json()).ciphertext)}catch(e){m("Entschlüsseln fehlgeschlagen – falscher Code oder beschädigtes Backup.");return}
-   if(restore(txt,m)){if(c!==ccode()&&confirm("Diesen Sicherungscode künftig für dieses Gerät verwenden?\n\n(Empfohlen: Dann landen neue Backups wieder unter demselben Code.)")){ls(CC,c);ls(CSIG,null);settings();$("msg").textContent="Wiederhergestellt ✓ – Sicherungscode übernommen."}}})}}
+ ls(PRE,JSON.stringify(S));S=migrate(p);save();applyTheme();settings();$("msg").textContent="Wiederhergestellt ✓"}
 function applyTheme(){const r=document.documentElement;if(S.theme==="auto")r.removeAttribute("data-theme");else r.setAttribute("data-theme",S.theme);
  const tc=$("tc");if(tc)tc.content=getComputedStyle(r).getPropertyValue("--bg").trim()||"#f7f7f7"}
 try{matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>S&&applyTheme())}catch(e){}
@@ -203,7 +157,8 @@ function training(){
  $("back").onclick=welcome;$("home2").onclick=welcome;bindWarn(()=>training());
  document.querySelectorAll(".tile").forEach(b=>b.onclick=()=>detail(b.dataset.k));
  if(old){$("oc").onclick=()=>{S.start=today();save();training()};$("on").onclick=()=>{S.done={};S.start=null;save();training()}}
- if($("fin")){const fin=()=>{S.done={};S.start=null;save();welcome("Training gespeichert ✓");cloudUp("auto")};// Trainingsende → automatisches Cloud-Backup
+ if($("fin")){const fin=()=>{S.done={};S.start=null;save();welcome("Training gespeichert ✓");// Trainingsende → Backup-Datei direkt teilen (z. B. „In Dateien sichern“ → iCloud-Ordner)
+   if(hasHist())share(t=>welcome("Training gespeichert ✓ · "+t))};
   if(n===D.length)$("fin").onclick=fin;else two($("fin"),fin,(D.length-n)+" Gerät(e) offen – nochmal tippen")}}
 
 function detail(k){
@@ -215,7 +170,7 @@ function detail(k){
  $("ok").onclick=()=>{const v=num(inp.value);if(isNaN(v)||v<0){inp.focus();return}
   if(S.start!==today())S.start=today();S.w[k]=v;S.done[k]=true;const arr=S.hist[k]=S.hist[k]||[],dt=S.start;
   if(arr.length&&arr[arr.length-1].d===dt)arr[arr.length-1].w=v;else arr.push({d:dt,w:v});
-  save();training();if(S.devs.every(x=>S.done[x.k]))cloudUp("auto")}}// letztes Gerät erledigt → ebenfalls sichern
+  save();training()}}
 
 function stats(){
  const days={};
@@ -237,7 +192,7 @@ function addPast(){
  $("back").onclick=stats;
  $("sv").onclick=()=>{const dt=$("pd").value;if(!/^\d{4}-\d\d-\d\d$/.test(dt)){$("pd").focus();return}
   document.querySelectorAll(".pw").forEach(i=>{const v=num(i.value);if(isNaN(v)||v<0)return;const k=i.dataset.k,a=(S.hist[k]||[]).filter(e=>e.d!==dt);a.push({d:dt,w:v});a.sort((x,y)=>x.d<y.d?-1:1);S.hist[k]=a});
-  save();stats();cloudUp("auto")}}
+  save();stats()}}
 
 function manage(){
  const D=S.devs;
@@ -257,18 +212,12 @@ function editDev(k){
   save();manage()}}
 
 function settings(){
- render(`<button class="back" id="back">‹ Start</button><h1>Einstellungen</h1><label>Name</label><input class="f" id="sn" value="${esc(S.name)}"><label>Körpergewicht (kg)</label><input class="f" id="sb" type="number" inputmode="decimal" step="any" value="${esc(S.bw)}"><h2>Darstellung</h2><div class="seg">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(t=>`<button data-t="${t[0]}" class="${S.theme===t[0]?"on":""}">${t[1]}</button>`).join("")}</div><h2>Cloud-Sicherung</h2><div class="info" id="cl"><b>Automatisch nach jedem Training</b><p>Deine Daten werden auf dem iPhone mit deinem persönlichen Sicherungscode verschlüsselt und erst dann hochgeladen.</p><div class="seg"><button data-c="1" class="${cloudOn()?"on":""}">An</button><button data-c="0" class="${cloudOn()?"":"on"}">Aus</button></div><div class="sub" style="margin:10px 0 0">Letzte Cloud-Sicherung: <span id="cls"></span></div><button class="ok" id="cnow">Jetzt sichern</button><label style="margin-top:14px">Dein Sicherungscode</label><div class="code" id="ccd">${ccode()}</div><div class="acts"><button id="ccp">Code kopieren</button><button id="csh">Code teilen</button></div><div class="sub" style="margin:8px 0 0">Code sicher aufbewahren (z. B. in Notizen oder im Passwort-Manager). Ohne Code kann niemand – auch wir nicht – die Daten wiederherstellen.</div><button class="ghost" id="crs">Aus Cloud wiederherstellen</button></div><h2>Datensicherung</h2><div class="warn" id="sw"><b class="hd">⚠️ Wichtig</b><p>${ICON_TXT}</p><button class="ok" id="sh">Backup teilen</button><div class="sub">Letztes Backup: <span id="bkd">${bkDate()}</span></div></div><div class="sub" style="margin-top:8px">Z. B. in „Dateien“ (iCloud Drive) sichern oder per AirDrop/Nachricht weitergeben.</div><button class="ghost" id="fl">Backup-Datei einspielen</button><input type="file" id="fi" style="display:none"><div class="sub" id="msg" style="margin-top:8px"></div><div class="sub">Alternativ: Sicherung als Text anzeigen, kopieren und z. B. in Notizen ablegen. Zum Wiederherstellen Text einfügen und Einspielen.</div><textarea class="f" id="bk" rows="5"></textarea><div class="acts"><button id="show">Anzeigen</button><button id="cp">Kopieren</button><button id="rs">Einspielen</button></div>${ls(PRE)?'<button class="ghost" id="undo">Stand vor letztem Einspielen/Zurücksetzen wiederherstellen</button>':""}${ls(BAD)?'<button class="ghost" id="bad">Beschädigte Rohdaten anzeigen</button>':""}<h2>Verlauf</h2><button class="ok bad" id="clr">Verlauf zurücksetzen</button>`);
+ render(`<button class="back" id="back">‹ Start</button><h1>Einstellungen</h1><label>Name</label><input class="f" id="sn" value="${esc(S.name)}"><label>Körpergewicht (kg)</label><input class="f" id="sb" type="number" inputmode="decimal" step="any" value="${esc(S.bw)}"><h2>Darstellung</h2><div class="seg">${[["auto","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(t=>`<button data-t="${t[0]}" class="${S.theme===t[0]?"on":""}">${t[1]}</button>`).join("")}</div><h2>Datensicherung</h2><div class="warn" id="sw"><b class="hd">⚠️ Wichtig</b><p>${ICON_TXT}</p><button class="ok" id="sh">Backup teilen</button><div class="sub">Letztes Backup: <span id="bkd">${bkDate()}</span></div></div><div class="sub" style="margin-top:8px">Z. B. in „Dateien“ (iCloud Drive) sichern oder per AirDrop/Nachricht weitergeben.</div><button class="ghost" id="fl">Backup-Datei einspielen</button><input type="file" id="fi" style="display:none"><div class="sub" id="msg" style="margin-top:8px"></div><div class="sub">Alternativ: Sicherung als Text anzeigen, kopieren und z. B. in Notizen ablegen. Zum Wiederherstellen Text einfügen und Einspielen.</div><textarea class="f" id="bk" rows="5"></textarea><div class="acts"><button id="show">Anzeigen</button><button id="cp">Kopieren</button><button id="rs">Einspielen</button></div>${ls(PRE)?'<button class="ghost" id="undo">Stand vor letztem Einspielen/Zurücksetzen wiederherstellen</button>':""}${ls(BAD)?'<button class="ghost" id="bad">Beschädigte Rohdaten anzeigen</button>':""}<h2>Verlauf</h2><button class="ok bad" id="clr">Verlauf zurücksetzen</button>`);
  const m=t=>{$("msg").textContent=t};
  $("back").onclick=welcome;
  $("sn").oninput=()=>{S.name=$("sn").value.trim();save()};
  $("sb").oninput=()=>{S.bw=$("sb").value;save()};
- document.querySelectorAll(".seg button[data-t]").forEach(b=>b.onclick=()=>{S.theme=b.dataset.t;save();applyTheme();settings()});
- document.querySelectorAll(".seg button[data-c]").forEach(b=>b.onclick=()=>{const on=b.dataset.c==="1";ls(COFF,on?null:"1");settings();if(on)cloudUp("manual")});
- updCloudUI();
- $("cnow").onclick=()=>cloudUp("manual");
- $("crs").onclick=()=>cloudRestore(settings);
- $("ccp").onclick=()=>{const c=ccode();try{navigator.clipboard.writeText(c).then(()=>m("Sicherungscode kopiert ✓"),()=>m("Bitte Code manuell markieren und kopieren."))}catch(e){m("Bitte Code manuell markieren und kopieren.")}};
- $("csh").onclick=async()=>{const c=ccode();try{if(navigator.share){await navigator.share({title:"Trainingsplan-Sicherungscode",text:"Mein Trainingsplan-Sicherungscode: "+c});m("Code geteilt ✓");return}}catch(e){if(e&&e.name==="AbortError"){m("Teilen abgebrochen.");return}}$("ccp").onclick()};
+ document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{S.theme=b.dataset.t;save();applyTheme();settings()});
  $("show").onclick=()=>{$("bk").value=JSON.stringify(S);m("")};
  $("cp").onclick=()=>{const v=JSON.stringify(S);$("bk").value=v;try{navigator.clipboard.writeText(v).then(()=>{markBk();m("Kopiert.")},()=>{$("bk").select();m("Bitte Text manuell kopieren.")})}catch(e){$("bk").select();m("Bitte Text manuell kopieren.")}};
  $("rs").onclick=()=>restore($("bk").value,m);
@@ -282,7 +231,7 @@ function settings(){
 const V={training,stats,manage,settings};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
-S=load();applyTheme();ccode();welcome();cRetry();
+S=load();applyTheme();welcome();
 </script>
 </body>
 </html>
