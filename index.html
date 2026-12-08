@@ -111,7 +111,8 @@ function bkWarn(){const a=bkAge();return `<div class="warn" id="bkw"><b class="h
 function bindWarn(re){if(!$("bkn"))return;
  $("bkn").onclick=()=>share(t=>{$("bkm").textContent=t}).then(()=>{if(!bkDue())re("Backup gesichert ✓")});
  $("bkx").onclick=()=>{ls(DISM,today());const w=$("bkw");if(w)w.remove()}}
-function newWarn(){return !hasHist()&&!ls(NEWH)?`<div class="info" id="nh"><b>App neu installiert?</b><p>Wenn du ein Backup hast, kannst du es hier einspielen.</p><button class="ok" id="nhi">Backup einspielen</button><input type="file" id="nhf" style="display:none"><div class="sub" id="nhm" style="margin:6px 0 0"></div><button class="lnk" id="nhx">Neu starten / nicht mehr anzeigen</button></div>`:""}
+function newWarn(){if(hasHist())ls(NEWH,"1");// Hinweis nur bis zum ersten Einspielen/Training nach (Neu-)Installation
+ return !ls(NEWH)?`<div class="info" id="nh"><b>App neu installiert?</b><p>Wenn du ein Backup hast, kannst du es hier einspielen.</p><button class="ok" id="nhi">Backup einspielen</button><input type="file" id="nhf" style="display:none"><div class="sub" id="nhm" style="margin:6px 0 0"></div><button class="lnk" id="nhx">Neu starten / nicht mehr anzeigen</button></div>`:""}
 function bindNew(){if(!$("nh"))return;const m=t=>{$("nhm").textContent=t};
  $("nhi").onclick=()=>$("nhf").click();
  $("nhf").onchange=()=>{const f=$("nhf").files[0];$("nhf").value="";if(!f)return;const r=new FileReader();r.onload=()=>restore(String(r.result),m);r.onerror=()=>m("Datei konnte nicht gelesen werden.");r.readAsText(f)};
@@ -128,7 +129,7 @@ function restore(txt,m){let p;try{p=JSON.parse(txt)}catch(e){m("Sicherung ungül
  const days={};for(const k in p.hist||{})p.hist[k].forEach(e=>{days[e.d]=1});
  const nd=Array.isArray(p.devs)?p.devs.length:Object.keys(p.w).length,nt=Object.keys(days).length;
  if(!confirm("Sicherung einspielen?\n\n"+(p.name?"Name: "+p.name+"\n":"")+nd+" Geräte, "+nt+" Trainingstage.\n\nDie aktuellen Daten auf diesem Gerät werden ersetzt. Der bisherige Stand wird vorher zwischengespeichert.")){m("Abgebrochen.");return}
- ls(PRE,JSON.stringify(S));S=migrate(p);save();applyTheme();settings();$("msg").textContent="Wiederhergestellt ✓"}
+ ls(PRE,JSON.stringify(S));S=migrate(p);save();ls(NEWH,"1");applyTheme();settings();$("msg").textContent="Wiederhergestellt ✓"}
 function applyTheme(){const r=document.documentElement;if(S.theme==="auto")r.removeAttribute("data-theme");else r.setAttribute("data-theme",S.theme);
  const tc=$("tc");if(tc)tc.content=getComputedStyle(r).getPropertyValue("--bg").trim()||"#f7f7f7"}
 try{matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>S&&applyTheme())}catch(e){}
